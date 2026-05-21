@@ -1,432 +1,437 @@
-🔎 Método RMX de Recon Web
 
-Workflow de recon para Bug Bounty focado em descoberta de assets, mapeamento de superfície de ataque e priorização de vulnerabilidades.
 
-📌 0. Escopo Primeiro
+---------
 
+**Método RMX de Recon Web**
+
+**0. Escopo Primeiro**  
 Antes de qualquer comando:
 
-Leia o escopo do programa.
-Separe:
-domínios permitidos;
-subdomínios permitidos;
-IPs permitidos;
-ambientes fora de escopo;
-tipos de teste proibidos;
-limites de rate;
-regras sobre fuzzing, brute force, DoS e automação.
+- Leia o escopo do programa.
+- Separe:
+    - domínios permitidos;
+    - subdomínios permitidos;
+    - IPs permitidos;
+    - ambientes fora de escopo;
+    - tipos de teste proibidos;
+    - limites de rate;
+    - regras sobre fuzzing, brute force, DoS e automação.
 
-Crie a estrutura inicial:
+Crie arquivos:
 
-mkdir alvo
-cd alvo
+`mkdir alvo cd alvo touch scope.txt out-of-scope.txt notes.md`
 
-touch scope.txt
-touch out-of-scope.txt
-touch notes.md
+Nunca misture domínio fora de escopo. Isso salva tua conta e tua reputação.
 
-⚠️ Nunca misture domínio fora de escopo.
-Isso salva tua conta e tua reputação.
+---
 
-🌐 1. Recon Passivo
-
+**1. Recon Passivo**  
 Objetivo: descobrir assets sem tocar diretamente no alvo.
 
-Ferramentas
-subfinder -d alvo.com -all -silent -o subs_subfinder.txt
+Ferramentas úteis:
 
-assetfinder --subs-only alvo.com > subs_assetfinder.txt
+`subfinder -d alvo.com -all -silent -o subs_subfinder.txt 
+`assetfinder --subs-only alvo.com > subs_assetfinder.txt 
+`amass enum -passive -d alvo.com -o subs_amass.txt`
 
-amass enum -passive -d alvo.com -o subs_amass.txt
-Juntar e limpar resultados
-cat subs_*.txt | sort -u > subdomains.txt
-Fontes manuais úteis
-crt.sh
-SecurityTrails
-VirusTotal
-GitHub Search
-Wayback Machine
-Google/Bing Dorks
-Shodan/Censys (se o escopo permitir)
-Google Dorks úteis
-site:alvo.com
-site:*.alvo.com
-site:alvo.com filetype:pdf
-site:alvo.com inurl:admin
-site:alvo.com inurl:login
-site:alvo.com ext:env OR ext:log OR ext:bak
-🛰️ 2. Resolver Subdomínios
+Junte e limpe:
 
+`cat subs_*.txt | sort -u > subdomains.txt`
+
+Fontes manuais boas:
+
+- crt.sh
+- SecurityTrails
+- VirusTotal
+- GitHub search
+- Wayback Machine
+- Google/Bing dorks
+- Shodan/Censys, se o escopo permitir
+
+Dorks úteis:
+
+`site:alvo.com 
+``site:*.alvo.com 
+`site:alvo.com filetype:pdf 
+`site:alvo.com inurl:admin 
+`site:alvo.com inurl:login 
+`site:alvo.com ext:env OR ext:log OR ext:bak```
+
+---
+
+**2. Resolver Subdomínios**  
 Nem todo subdomínio existe de verdade. Agora você valida.
 
-dnsx -l subdomains.txt -silent -a -resp -o resolved.txt
-Extrair apenas hosts válidos
-cat resolved.txt | awk '{print $1}' | sort -u > alive_dns.txt
-🌍 3. Descobrir Serviços Web Vivos
+`dnsx -l subdomains.txt -silent -a -resp -o resolved.txt`
 
-Ver quais assets possuem HTTP/HTTPS.
+Extraia só os hosts válidos:
 
-httpx -l alive_dns.txt \
-  -silent \
-  -title \
-  -tech-detect \
-  -status-code \
-  -follow-redirects \
-  -o web_alive.txt
-Salvar apenas URLs
-cat web_alive.txt | awk '{print $1}' > urls_alive.txt
-O que procurar
-Status:
-200
-301
-302
-401
-403
-500
-títulos interessantes;
-tecnologias antigas;
-painéis administrativos;
-ambientes dev/stage/test;
-buckets;
-CDNs;
-apps terceirizados.
-📸 4. Screenshot e Triagem Visual
+`cat resolved.txt | awk '{print $1}' | sort -u > alive_dns.txt`
 
+---
+
+**3. Descobrir Serviços Web Vivos**  
+Agora veja quais assets têm HTTP/HTTPS.
+
+`httpx -l alive_dns.txt -silent -title -tech-detect -status-code -follow-redirects -o web_alive.txt`
+
+Também salve só URLs:
+
+`cat web_alive.txt | awk '{print $1}' > urls_alive.txt`
+
+Aqui você procura:
+
+- status 200, 301, 302, 401, 403, 500;
+- títulos interessantes;
+- tecnologias antigas;
+- painéis administrativos;
+- ambientes dev/stage/test;
+- buckets, CDNs, apps terceirizados.
+
+---
+
+**4. Screenshot e Triagem Visual**  
 Recon visual acelera muito.
 
-gowitness file -f urls_alive.txt --screenshot-path screenshots
+`gowitness file -f urls_alive.txt --screenshot-path screenshots`
 
 Ou:
 
-aquatone
-Procure visualmente por
-login panels;
-dashboards;
-Swagger/OpenAPI;
-Jenkins/GitLab/Grafana/Kibana;
-WordPress;
-apps esquecidos;
-staging;
-stack traces;
-páginas com versão exposta.
-🧬 5. Fingerprinting
+`aquatone`
 
-Identifique tecnologias, frameworks e superfícies de ataque.
+Procure visualmente por:
 
-httpx -l urls_alive.txt \
-  -tech-detect \
-  -title \
-  -status-code \
-  -server \
-  -cdn \
-  -o fingerprint.txt
+- login panels;
+- dashboards;
+- Swagger/OpenAPI;
+- Jenkins/GitLab/Grafana/Kibana;
+- WordPress;
+- apps esquecidos;
+- staging;
+- erro de stack trace;
+- páginas com versão exposta.
+
+---
+
+**5. Fingerprinting**  
+Identifique tecnologia, framework, servidor e possíveis superfícies.
+
+`httpx -l urls_alive.txt -tech-detect -title -status-code -server -cdn -o fingerprint.txt`
 
 Também vale olhar manualmente:
 
-curl -I https://sub.alvo.com
-Verifique
-Server
-X-Powered-By
-cookies;
-headers de segurança;
-CORS;
-redirects;
-WAF/CDN;
-frameworks:
-Laravel
-Django
-Spring
-Rails
-Next.js
-🕰️ 6. Coleta de URLs Históricas
+`curl -I https://sub.alvo.com`
 
-Buscar endpoints antigos e esquecidos.
+Coisas importantes:
 
-waybackurls alvo.com > wayback.txt
+- Server
+- X-Powered-By
+- cookies;
+- headers de segurança;
+- CORS;
+- redirects;
+- WAF/CDN;
+- frameworks: Laravel, Django, Spring, Rails, Next.js etc.
 
-gau alvo.com > gau.txt
+---
 
-cat wayback.txt gau.txt | sort -u > historical_urls.txt
-URLs com parâmetros
-cat historical_urls.txt | grep "=" | sort -u > params_urls.txt
-Arquivos interessantes
-cat historical_urls.txt | \
-grep -Ei "\.js|\.json|\.php|\.aspx|\.jsp|\.action|\.do" \
-> interesting_files.txt
-🧠 7. JavaScript Recon
+**6. Coleta de URLs Históricas**  
+Agora você busca endpoints antigos e esquecidos.
 
-JS é ouro em Bug Bounty.
+`waybackurls alvo.com > wayback.txt 
+`gau alvo.com > gau.txt 
+`cat wayback.txt gau.txt | sort -u > historical_urls.txt`
 
-Ele pode revelar:
+Filtre URLs com parâmetros:
 
-endpoints;
-APIs;
-feature flags;
-chaves públicas;
-lógica client-side.
-Coletar JS
-cat historical_urls.txt | \
-grep -Ei "\.js$" | \
-sort -u > js_files.txt
-Baixar JS
-while read url; do
-  curl -s "$url" >> all_js.txt
-done < js_files.txt
-Procurar padrões
-grep -Eo "https?://[^\"' ]+" all_js.txt | \
-sort -u > js_endpoints.txt
-grep -Ei "api|token|key|secret|auth|client|bucket|firebase|graphql" \
-all_js.txt > js_interesting.txt
-O que procurar
-/api/v1/...
-endpoints internos;
-GraphQL;
-Firebase;
-buckets S3;
-rotas administrativas;
-validações feitas apenas no front-end.
-📂 8. Descoberta de Conteúdo
+`cat historical_urls.txt | grep "=" | sort -u > params_urls.txt`
 
-⚠️ Faça com cuidado e respeite rate limits.
+Extensões interessantes:
 
-ffuf -u https://sub.alvo.com/FUZZ \
-  -w wordlist.txt \
-  -mc all \
-  -fc 404 \
-  -rate 50
-Wordlists úteis
-raft-medium-directories
-raft-medium-files
-directory-list-2.3-medium
-wordlists customizadas
-Testando extensões
-ffuf -u https://sub.alvo.com/FUZZ \
-  -w words.txt \
-  -e .php,.js,.json,.txt,.bak,.old,.zip \
-  -rate 50
-Procure por
-/admin
-/api
-/debug
-/backup
-/uploads
-/graphql
-/swagger
-/openapi.json
-/actuator
-/.git
-/.env
-🧩 9. Parâmetros
+`cat historical_urls.txt | grep -Ei "\.js|\.json|\.php|\.aspx|\.jsp|\.action|\.do" > interesting_files.txt`
 
+---
+
+**7. JavaScript Recon**  
+JS é ouro em bug bounty. Ele revela endpoints, rotas, APIs, chaves públicas, feature flags e lógica client-side.
+
+Colete arquivos JS:
+
+`cat historical_urls.txt | grep -Ei "\.js$" | sort -u > js_files.txt`
+
+Baixe/análise com calma:
+
+`while read url; do curl -s "$url" >> all_js.txt; done < js_files.txt`
+
+Procure padrões:
+
+`grep -Eo "https?://[^\"' ]+" all_js.txt | sort -u > js_endpoints.txt 
+`grep -Ei "api|token|key|secret|auth|client|bucket|firebase|graphql" all_js.txt > js_interesting.txt`
+
+O que procurar:
+
+- /api/v1/...
+- endpoints internos;
+- GraphQL;
+- Firebase;
+- S3 buckets;
+- chaves públicas;
+- rotas administrativas;
+- permissões no front-end;
+- validações feitas só no cliente.
+
+---
+
+**8. Descoberta de Conteúdo**  
+Faça com cuidado e respeitando rate limit.
+
+`ffuf -u https://sub.alvo.com/FUZZ -w wordlist.txt -mc all -fc 404 -rate 50`
+
+Wordlists boas:
+
+- raft-medium-directories
+- raft-medium-files
+- directory-list-2.3-medium
+- wordlist customizada a partir de URLs históricas
+
+Extensões:
+
+`ffuf -u https://sub.alvo.com/FUZZ -w words.txt -e .php,.js,.json,.txt,.bak,.old,.zip -rate 50`
+
+Procure:
+
+- /admin
+- /api
+- /debug
+- /backup
+- /uploads
+- /graphql
+- /swagger
+- /openapi.json
+- /actuator
+- /.git
+- /.env
+
+---
+
+**9. Parâmetros**  
 Parâmetros são onde muitos bugs vivem.
 
-Coletar URLs parametrizadas
-cat historical_urls.txt | grep "=" | sort -u > all_params.txt
-Extrair nomes de parâmetros
-cat all_params.txt | unfurl keys | sort -u > param_names.txt
-Parâmetros interessantes
-url
-redirect
-next
-return
-file
-path
-template
-debug
-id
-user
-account
-email
-token
-callback
-q
-search
-page
-lang
-Possíveis impactos
-Parâmetro	Possíveis Bugs
-url, next, redirect	Open Redirect, SSRF
-file, path, template	LFI, Path Traversal
-id, user, account	IDOR
-q, search	XSS, Injection
-callback	JSONP, CORS
-debug	Information Disclosure
-🔌 10. APIs
-Caminhos comuns
-/swagger
-/swagger-ui
-/api-docs
-/openapi.json
-/graphql
-/graphiql
-/v1
-/v2
-/api
-Testes rápidos
-curl -i https://sub.alvo.com/api
-curl -i https://sub.alvo.com/openapi.json
-Priorize
-auth quebrada;
-IDOR;
-mass assignment;
-rate limit;
-PUT/PATCH/DELETE indevidos;
-enumeração;
-CORS permissivo.
-🛡️ 11. CORS e Headers
-curl -I https://sub.alvo.com
-Headers importantes
-Access-Control-Allow-Origin
-Access-Control-Allow-Credentials
-Content-Security-Policy
-X-Frame-Options
-Strict-Transport-Security
-Set-Cookie
-Cookies importantes
-HttpOnly
-Secure
-SameSite
-Domain
-Path
-Expires
-Problemas comuns
-cookie sem HttpOnly;
-cookie sensível sem Secure;
-CORS refletindo qualquer Origin;
-ausência de CSP;
-sessão compartilhada entre subdomínios.
-🐙 12. GitHub Recon
-Dorks úteis
-"alvo.com" password
-"alvo.com" token
-"alvo.com" api_key
-"alvo.com" secret
-"alvo.com" authorization
-"alvo.com" bearer
-Também pesquise
-org:empresa alvo.com
-org:empresa api_key
-org:empresa .env
+Colete:
 
-⚠️ Não utilize segredos vazados para acessar sistemas.
+`cat historical_urls.txt | grep "=" | sort -u > all_params.txt`
 
-☢️ 13. Nuclei com Critério
+Extraia nomes de parâmetros:
 
-Nuclei ajuda, mas não substitui análise manual.
+`cat all_params.txt | unfurl keys | sort -u > param_names.txt`
 
-nuclei -l urls_alive.txt \
-  -severity low,medium,high,critical \
-  -o nuclei_results.txt
-Dica importante
+Parâmetros interessantes:
 
-Evite templates agressivos se o programa não permitir.
+`url redirect next return file path template debug id user account email token callback q search page lang`
 
-O melhor uso do Nuclei é:
+Mapeie por classe de bug:
 
-encontrar pistas;
-validar exposições conhecidas;
-acelerar triagem.
-🎯 14. Priorização de Alvos
-Alta prioridade
-login/admin;
-APIs;
-staging/dev;
-apps antigos;
-painéis internos;
-GraphQL;
-upload;
-reset de senha;
-checkout/pagamento;
-multi-tenant;
-permissões e organizações.
-Baixa prioridade
-landing pages estáticas;
-assets atrás de CDN;
-páginas institucionais;
-redirects óbvios.
-🐞 15. Checklist de Bugs
-Priorize testar
-IDOR
-Broken Access Control
-XSS
-SQL Injection
-SSRF
-Open Redirect
-CORS
-Misconfiguration
-Authentication Bypass
-Password Reset Flaws
-JWT Issues
-File Upload
-Path Traversal / LFI
-GraphQL Issues
-Business Logic Bugs
-Subdomain Takeover
-Information Disclosure
-Race Conditions
-Vulnerabilidades mais comuns em Bug Bounty
-IDOR
-Broken Access Control
-Business Logic
-XSS impactante
-Auth/Session Bugs
-Exposição de dados
-Subdomain Takeover
-📁 Estrutura de Pastas Recomendada
-alvo/
-├── scope.txt
-├── notes.md
-├── subdomains.txt
-├── alive_dns.txt
-├── urls_alive.txt
-├── web_alive.txt
-├── historical_urls.txt
-├── params_urls.txt
-├── js_files.txt
-├── js_endpoints.txt
-├── nuclei_results.txt
-├── screenshots/
-└── reports/
-🔄 Fluxo Diário de Bug Bounty
-Escolha um programa;
-Leia escopo e regras;
-Faça subdomain enum;
-Filtre hosts vivos;
-Tire screenshots;
-Colete URLs históricas;
-Analise JavaScript;
-Mapeie APIs;
-Liste parâmetros;
-Priorize assets interessantes;
-Teste manualmente;
-Documente evidências;
-Escreva relatório claro.
-🚀 Kit Inicial Recomendado
-subfinder
-amass
-dnsx
-httpx
-gau
-waybackurls
-ffuf
-nuclei
-gowitness
-jq
-curl
-Burp Suite
-🧭 Mentalidade de Recon
+- url, next, redirect → open redirect, SSRF em alguns casos;
+- file, path, template → LFI, path traversal;
+- id, user, account → IDOR/access control;
+- q, search → XSS, injection;
+- callback → JSONP/CORS;
+- debug → information disclosure.
 
-“Que assets existem?”
+---
 
-“Que endpoints existem?”
+**10. APIs**  
+Procure documentação e endpoints.
 
-“Onde existe autenticação?”
+Caminhos comuns:
 
-“Onde existem dados?”
+`/swagger /swagger-ui /api-docs /openapi.json /graphql /graphiql /v1 /v2 /api`
 
-“Onde existem diferenças de permissão?”
+Teste manualmente:
 
-“Onde o usuário controla input?”
+`curl -i https://sub.alvo.com/api 
+`curl -i https://sub.alvo.com/openapi.json`
 
-Esse é o núcleo de um recon forte.
-O resto é ferramenta.
+Em APIs, priorize:
+
+- auth quebrada;
+- IDOR;
+- mass assignment;
+- rate limit;
+- métodos indevidos: PUT, PATCH, DELETE;
+- campos escondidos;
+- diferença entre usuário comum e admin;
+- enumeração;
+- CORS permissivo.
+
+---
+
+**11. CORS e Headers**  
+Cheque headers importantes:
+
+`curl -I https://sub.alvo.com`
+
+Olhe para:
+
+`Access-Control-Allow-Origin 
+`Access-Control-Allow-Credentials 
+`Content-Security-Policy 
+`X-Frame-Options 
+``Strict-Transport-Security 
+`Set-Cookie`
+
+Cookies interessantes:
+
+`HttpOnly Secure SameSite Domain Path Expires`
+
+Problemas comuns:
+
+- cookie sem HttpOnly;
+- cookie sensível sem Secure;
+- CORS refletindo qualquer Origin;
+- ausência de CSP em apps com superfície XSS;
+- sessão compartilhada entre subdomínios de forma perigosa.
+
+---
+
+**12. GitHub Recon**  
+Procure vazamentos no GitHub.
+
+Dorks:
+
+`"alvo.com" password 
+`"alvo.com" token 
+`"alvo.com" api_key `
+`"alvo.com" secret 
+`"alvo.com" authorization 
+`x"alvo.com" bearer`
+
+Também pesquise:
+
+`org:empresa alvo.com org:empresa api_key org:empresa .env`
+
+Cuidado: não use segredo vazado para acessar sistemas. Em bug bounty, normalmente você reporta com evidência mínima e segura.
+
+---
+
+**13. Nuclei com Critério**  
+Nuclei é bom, mas não substitui análise.
+
+`nuclei -l urls_alive.txt -severity low,medium,high,critical -o nuclei_results.txt`
+
+Depois valide manualmente tudo que parecer real.
+
+Evite rodar templates agressivos se o programa não permitir. O melhor uso do nuclei é encontrar pistas, não “caçar alerta”.
+
+---
+
+**14. Priorização de Alvos**  
+Depois do recon, classifique os assets:
+
+Alta prioridade:
+
+- login/admin;
+- APIs;
+- staging/dev;
+- apps antigos;
+- painéis internos expostos;
+- GraphQL;
+- upload;
+- reset de senha;
+- checkout/pagamento;
+- multi-tenant;
+- áreas com dados de usuário;
+- funções de convite, times, organizações e permissões.
+
+Baixa prioridade:
+
+- landing pages estáticas;
+- assets atrás de CDN sem funcionalidade;
+- páginas institucionais simples;
+- redirects óbvios sem estado ou sessão.
+
+---
+
+**15. Checklist de Bugs Para Testar**  
+Depois do recon, você entra na fase de teste.
+
+Priorize:
+
+`IDOR / Broken Access Control 
+`XSS 
+`SQL Injection 
+`SSRF 
+`Open Redirect 
+`CORS 
+`Misconfiguration 
+`Authentication Bypass 
+`Password Reset Flaws 
+`JWT Issues 
+`File Upload Path Traversal / LFI 
+`GraphQL Issues 
+`Business Logic Bugs 
+`Subdomain Takeover 
+`Information Disclosure 
+`Race Conditions`
+
+Para bug bounty, os campeões geralmente são:
+
+1. **IDOR**
+2. **Broken Access Control**
+3. **Business Logic**
+4. **XSS bem impactante**
+5. **Auth/session bugs**
+6. **Exposição de dados**
+7. **Subdomain takeover**
+
+---
+
+**Estrutura de Pastas Recomendada**
+
+`alvo/ 
+`scope.txt
+`notes.md `
+`subdomains.txt 
+`alive_dns.txt 
+`urls_alive.txt 
+`web_alive.txt 
+`historical_urls.txt 
+`params_urls.txt 
+`js_files.txt 
+`js_endpoints.txt 
+`nuclei_results.txt
+`screenshots/ reports/`
+
+---
+
+**Fluxo Diário de Bug Bounty**
+
+1. Escolha um programa.
+2. Leia escopo e regras.
+3. Faça subdomain enum.
+4. Filtre hosts vivos.
+5. Tire screenshots.
+6. Colete URLs antigas.
+7. Analise JS.
+8. Mapeie APIs.
+9. Liste parâmetros.
+10. Priorize assets interessantes.
+11. Teste manualmente.
+12. Documente evidência.
+13. Escreva relatório claro.
+
+---
+
+**Minha recomendação para você começar**
+
+Não tente automatizar tudo no começo. Faça o método manualmente em labs e programas pequenos. O objetivo é entender o que cada ferramenta está te dando.
+
+Começa com este kit:
+
+`subfinder amass dnsx httpx gau waybackurls ffuf nuclei gowitness jq curl Burp Suite`
+
+E tua mentalidade deve ser:
+
+> “Que assets existem? Que endpoints existem? Onde tem autenticação? Onde tem dados? Onde tem diferença de permissão? Onde o usuário controla input?”
+
+Esse é o núcleo do recon bom. O resto é ferramenta.
